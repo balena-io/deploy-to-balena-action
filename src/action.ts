@@ -1,10 +1,10 @@
 import * as core from '@actions/core';
 import type { context as contextType } from '@actions/github';
 
-import * as versionbot from './versionbot-utils';
 import * as balena from './balena-utils';
-import * as git from './git';
 import * as github from './github-utils';
+import * as buildContext from './build-context';
+import { getWorkspace } from './workspace';
 import type { Inputs, RepoContext } from './types';
 
 const ALLOWED_EVENTS = ['pull_request_target', 'pull_request'];
@@ -87,14 +87,6 @@ export async function run(
 		}
 	}
 
-	// If the repository uses Versionbot then checkout Versionbot branch
-	if (inputs.versionbot) {
-		const versionbotBranch = await versionbot.getBranch(repoContext);
-		// This will checkout the branch to the `GITHUB_WORKSPACE` path
-		await git.fetch(); // fetch remote branches first
-		await git.checkout(versionbotBranch);
-	}
-
 	let buildOptions = null;
 
 	// If we are pushing directly to the target branch then just build a release without draft flag
@@ -139,6 +131,9 @@ export async function run(
 			},
 		};
 	}
+
+	// Make sure the build context cannot reach files outside of it
+	await buildContext.assertConfined(inputs.source, getWorkspace());
 
 	// Finally send source to builders
 	try {

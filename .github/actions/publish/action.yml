@@ -12,24 +12,54 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - name: Replace the build image and Dockerfile for testing
+    # The next steps run an image built from the pull request with a balena API
+    # key. Only do that for commits a maintainer pushed: same-repository pull
+    # requests opened by a person, and pushes to the default branch (which
+    # includes merged fork contributions). Fork and bot pull requests are not
+    # deployed before review.
+    - name: Check the commit is trusted
+      id: trust
       shell: bash
+      env:
+        EVENT_NAME: ${{ github.event_name }}
+        HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        REPO: ${{ github.repository }}
+        PR_USER_TYPE: ${{ github.event.pull_request.user.type }}
+        ACTOR: ${{ github.actor }}
       run: |
-        image="ghcr.io/balena-io/deploy-to-balena-action:build-${{ github.event.pull_request.head.sha }}"
-        while ! docker buildx imagetools inspect "${image}" >/dev/null 2>&1
+        if [ "${EVENT_NAME}" = "push" ]; then
+          echo "trusted=true" >> "${GITHUB_OUTPUT}"
+        elif [ "${EVENT_NAME}" = "pull_request" ] && [ "${HEAD_REPO}" = "${REPO}" ] \
+          && [ "${PR_USER_TYPE}" != "Bot" ] && [ "${ACTOR%\[bot\]}" = "${ACTOR}" ]; then
+          echo "trusted=true" >> "${GITHUB_OUTPUT}"
+        else
+          echo "::notice::Skipping the test deploy: ${EVENT_NAME} from ${HEAD_REPO:-unknown} by ${ACTOR} is not trusted to run with the balena API key."
+          echo "trusted=false" >> "${GITHUB_OUTPUT}"
+        fi
+
+    - name: Replace the build image and Dockerfile for testing
+      if: steps.trust.outputs.trusted == 'true'
+      shell: bash
+      env:
+        IMAGE: ghcr.io/balena-io/deploy-to-balena-action:build-${{ github.event.pull_request.head.sha || github.event.head_commit.id }}
+      run: |
+        while ! docker buildx imagetools inspect "${IMAGE}" >/dev/null 2>&1
         do
-          echo "waiting for ${image}..."
+          echo "waiting for ${IMAGE}..."
           sleep $(((RANDOM % 10) + 10))
         done
-        # Use the Docker image built from the PR
-        yq e -i '.runs.image = "docker://ghcr.io/balena-io/deploy-to-balena-action:build-${{ github.event.pull_request.head.sha }}"' \
-          action.yml
+        # Use the Docker image built for this commit
+        IMAGE="docker://${IMAGE}" yq e -i '.runs.image = strenv(IMAGE)' action.yml
         # Overwrite the Dockerfile with minimal number of steps so the test deploy finishes quickly
         echo FROM busybox > Dockerfile
 
     - name: Deploy to a test fleet
+      if: steps.trust.outputs.trusted == 'true'
       uses: ./
       with:
         balena_token: ${{ fromJSON(inputs.secrets).BALENA_API_KEY }}
         fleet: balena/deploy_to_balena_action
         cache: false
+        # Do not hand the job token (which can write packages) to the image under test;
+        # the test deploy uses neither versionbot nor create_tag
+        github_token: unused

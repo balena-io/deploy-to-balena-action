@@ -2,10 +2,9 @@ import * as core from '@actions/core';
 import { expect } from 'chai';
 import { stub } from 'sinon';
 
-import * as versionbot from '../../src/versionbot-utils';
 import * as balena from '../../src/balena-utils';
-import * as git from '../../src/git';
 import * as github from '../../src/github-utils';
+import * as buildContext from '../../src/build-context';
 import * as action from '../../src/action';
 import type { Inputs } from '../../src/types';
 
@@ -39,9 +38,7 @@ const inputs: Partial<Inputs> = {
 
 describe('src/action', () => {
 	const pushStub = stub(balena, 'push');
-	const vbBranchStub = stub(versionbot, 'getBranch');
-	const fetchStub = stub(git, 'fetch');
-	const checkoutStub = stub(git, 'checkout');
+	const assertConfinedStub = stub(buildContext, 'assertConfined');
 	const createTagStub = stub(github, 'createTag');
 	const releaseVersionStub = stub(balena, 'getReleaseVersion');
 	const releaseByTagStub = stub(balena, 'getReleaseByTags');
@@ -50,9 +47,7 @@ describe('src/action', () => {
 
 	beforeEach(() => {
 		pushStub.resolves(123456); // Resolve a default releaseID
-		vbBranchStub.resolves('vb-branch-123'); // Resolve a default branch
-		fetchStub.resolves(); // Resolve nothing
-		checkoutStub.resolves(); // Resolve nothing
+		assertConfinedStub.resolves(); // Build context is confined
 		createTagStub.resolves(); // Resolve nothing
 		releaseVersionStub.resolves('v0.5.6'); // Resolve a default version
 		setOutputStub.returns(); // Returns nothing
@@ -61,9 +56,7 @@ describe('src/action', () => {
 
 	afterEach(() => {
 		pushStub.reset();
-		vbBranchStub.reset();
-		fetchStub.reset();
-		checkoutStub.reset();
+		assertConfinedStub.reset();
 		createTagStub.reset();
 		releaseVersionStub.reset();
 		releaseByTagStub.reset();
@@ -73,9 +66,7 @@ describe('src/action', () => {
 
 	after(() => {
 		pushStub.restore();
-		vbBranchStub.restore();
-		fetchStub.restore();
-		checkoutStub.restore();
+		assertConfinedStub.restore();
 		createTagStub.restore();
 		releaseVersionStub.restore();
 		releaseByTagStub.restore();
@@ -102,16 +93,26 @@ describe('src/action', () => {
 		);
 	});
 
-	it('gets versionbot branch', async () => {
+	it('checks the build context before pushing', async () => {
 		// @ts-expect-error: not assignable to parameter of type 'Context'
-		await action.run(context, { ...inputs, versionbot: true });
-		expect(vbBranchStub).to.have.been.calledOnce;
-		expect(checkoutStub).to.have.been.calledWith('vb-branch-123');
+		await action.run(context, inputs);
+		expect(assertConfinedStub).to.have.been.calledOnce;
+		expect(assertConfinedStub.firstCall.args[0]).to.equal('/src');
+		expect(assertConfinedStub).to.have.been.calledBefore(pushStub);
+	});
+
+	it('does not push when the build context is not confined', async () => {
+		assertConfinedStub.rejects(new Error('Refusing to build: link'));
+		await expect(
+			// @ts-expect-error: not assignable to parameter of type 'Context'
+			action.run(context, inputs),
+		).to.be.rejectedWith('Refusing to build: link');
+		expect(pushStub).to.not.have.been.called;
 	});
 
 	it('set correct outputs', async () => {
 		// @ts-expect-error: not assignable to parameter of type 'Context'
-		await action.run(context, { ...inputs, versionbot: true });
+		await action.run(context, inputs);
 		expect(setOutputStub).to.have.been.calledTwice;
 		expect(setOutputStub.getCall(0)).to.have.been.calledWith(
 			'version',
@@ -153,9 +154,9 @@ describe('src/action', () => {
 	it('exits if build command errors', async () => {
 		pushStub.throws(new Error('Build process returned non-0 exit code'));
 		// Check that the action throws the error from the push command
-		await expect(
-			action.run(context as any, { ...inputs, versionbot: true } as any),
-		).to.be.rejectedWith('Build process returned non-0 exit code');
+		await expect(action.run(context as any, inputs as any)).to.be.rejectedWith(
+			'Build process returned non-0 exit code',
+		);
 		// Check that the action logs an error message
 		expect(errorLogStub).to.have.been.calledWith(
 			'Build process returned non-0 exit code',

@@ -1,4 +1,4 @@
-import { join } from 'path';
+import { resolve } from 'path';
 import * as core from '@actions/core';
 import { context } from '@actions/github';
 
@@ -6,10 +6,11 @@ import type { Inputs } from './types';
 import * as action from './action';
 import * as githubUtils from './github-utils';
 import * as balenaUtils from './balena-utils';
+import { getWorkspace } from './workspace';
 
-// If a github action is running this then a GITHUB_WORKSPACE value will be set
-const WORKSPACE =
-	process.env.GITHUB_ACTIONS === '1' ? process.env.GITHUB_WORKSPACE! : '';
+// Absolute path of the repository. The process does not run from it (see
+// entrypoint.sh), so the build source must be an absolute path.
+const WORKSPACE = getWorkspace();
 
 // Capture inputs
 const inputs: Inputs = {
@@ -17,11 +18,10 @@ const inputs: Inputs = {
 	fleet: core.getInput('fleet', { required: true }),
 	environment: core.getInput('environment', { required: false }),
 	cache: core.getBooleanInput('cache', { required: false }),
-	versionbot: core.getBooleanInput('versionbot', { required: false }),
 	createTag:
 		core.getBooleanInput('create_tag', { required: false }) ||
 		core.getBooleanInput('create_ref', { required: false }),
-	source: join(WORKSPACE, core.getInput('source', { required: false })),
+	source: resolve(WORKSPACE, core.getInput('source', { required: false })),
 	dockerfile: core.getInput('dockerfile', { required: false }),
 	githubToken: core.getInput('github_token', { required: false }),
 	layerCache: core.getBooleanInput('layer_cache', { required: false }),

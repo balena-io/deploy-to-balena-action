@@ -18,10 +18,6 @@ inputs:
     description: Domain for the backend services to build your release
     required: false
     default: balena-cloud.com
-  versionbot:
-    description: (Deprecated) Does the repository use VersionBot?
-    required: false
-    default: "false"
   finalize:
     description: Should the action finalize a release after building
     required: false

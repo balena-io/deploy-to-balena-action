@@ -1,4 +1,4 @@
-import { join } from 'path';
+import { resolve } from 'path';
 import * as core from '@actions/core';
 import { expect } from 'chai';
 import type { SinonStub } from 'sinon';
@@ -9,14 +9,12 @@ import * as action from '../../src/action';
 import * as githubUtils from '../../src/github-utils';
 import * as balenaUtils from '../../src/balena-utils';
 
-const WORKSPACE =
-	process.env.GITHUB_ACTIONS === '1' ? process.env.GITHUB_WORKSPACE! : '';
-
-// Since this tool accepts an input from the environment
-// the tests might run with or without the GITHUB_WORKSPACE value
-// Therefore, we dynamically set the source used in tests so that
-// tests pass in environments with this env var set or not
-const dynamicSource = join(WORKSPACE, '/src');
+// The source input is relative to the workspace, which comes from
+// GITHUB_WORKSPACE when set (as on GitHub) or the current directory otherwise
+const expectedSource = resolve(
+	process.env.GITHUB_WORKSPACE || process.cwd(),
+	'src',
+);
 
 describe('src/main', () => {
 	let getInputStub: SinonStub;
@@ -42,7 +40,7 @@ describe('src/main', () => {
 				balena_token: 'balenaTokenExample',
 				fleet: 'my-org/my-fleet',
 				environment: 'balena-cloud.com',
-				source: dynamicSource,
+				source: 'src',
 				dockerfile: '',
 				github_token: 'ghTokenExample',
 				default_branch: '',
@@ -54,7 +52,6 @@ describe('src/main', () => {
 		getBooleanInput.callsFake((inputName: string) => {
 			return {
 				cache: false,
-				versionbot: true,
 				create_tag: true,
 				create_ref: false,
 				layer_cache: true,
@@ -107,9 +104,8 @@ describe('src/main', () => {
 			fleet: 'my-org/my-fleet',
 			environment: 'balena-cloud.com',
 			cache: false,
-			versionbot: true,
 			createTag: true,
-			source: '/src',
+			source: expectedSource,
 			dockerfile: '',
 			githubToken: 'ghTokenExample',
 			layerCache: true,

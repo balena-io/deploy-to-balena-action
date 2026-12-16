@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v3
+        with:
+          persist-credentials: false
       - uses: balena-io/deploy-to-balena-action@master
         id: build
         with:
@@ -100,6 +102,20 @@ on:
 ### Additional comments about workflows
 
 If you need to build a release for multiple fleets across several environments (balena-cloud.com, balena-staging.com, etc) you can create multiple workflow files for each environment and use a matrix to pass a list of fleet names into 1 job. See how Balena's Supervisor does this with the [staging deployment workflow](https://github.com/balena-os/balena-supervisor/blob/caf3c1fd5867c127346058742cfa4864e9072313/.github/workflows/staging-balena-ci.yml). 
+
+## Security
+
+The action uploads the checked-out source to the balena builders, which run its Dockerfiles, using the `balena_token` you give it. Treat the source as code that can act with that token:
+
+- Only run the action on content you trust, such as branches in your own repository. Pull requests from forks run under `pull_request` without access to secrets, so the action fails there instead of building them.
+- Do not run the action on pull request content under `pull_request_target` (or `workflow_run`) with secrets. Anyone who can open a pull request could then create releases on your fleet and run their own build steps. Build fork contributions after review, for example on the `push` to your default branch once they are merged.
+- Check out with `persist-credentials: false`. Otherwise `actions/checkout` can leave a GitHub token in `.git/config`, and a `.dockerignore` in the source could include it in the build context.
+
+The action also protects its own credentials from the source it builds:
+
+- It refuses to build if `source` or any link in it resolves to a location outside the source directory, so a link can't upload files such as the stored API token or registry secrets.
+- The balena CLI runs with only the environment variables it needs. It does not get the action inputs, the token variables or the GitHub token.
+- A `balenarc.yml` or `resinrc.yml` in the repository is ignored. The API URL always comes from the `environment` input, so to use another backend set `environment` rather than relying on a project `balenarc.yml`. The token and registry secrets are kept in a private directory inside the action's container, not in the shared `$HOME`.
 
 ## Development
 

@@ -1,5 +1,7 @@
 import * as core from '@actions/core';
 import { readFile } from 'fs';
+import { homedir } from 'os';
+import { join } from 'path';
 import { expect } from 'chai';
 import type { SinonStub } from 'sinon';
 import { stub } from 'sinon';
@@ -166,6 +168,52 @@ describe('src/balena-utils', () => {
 			]);
 		});
 
+		it('spawns the CLI outside the workspace with only the environment it needs', async () => {
+			const saved = { ...process.env };
+			Object.assign(process.env, {
+				INPUT_BALENA_TOKEN: 'secret-api-key',
+				INPUT_GITHUB_TOKEN: 'secret-gh-token',
+				BALENA_TOKEN: 'secret-api-key',
+				REGISTRY_SECRETS: '{"secret":"registry"}',
+				ACTIONS_RUNTIME_TOKEN: 'secret-runtime-token',
+				BALENARC_BALENA_URL: 'balena-cloud.com',
+			});
+			setTimeout(() => {
+				mockProcess.emit('exit', 0); // make process exit
+			}, 500);
+			try {
+				await balenaUtils.push('org/fleet', '/tmp/source', false, {
+					draft: false,
+					tags: { sha: 'fba0317620597271695087c168c50d8c94975a29' },
+				});
+			} catch {
+				// expected this
+			} finally {
+				for (const key of Object.keys(process.env)) {
+					if (!(key in saved)) {
+						delete process.env[key];
+					}
+				}
+				Object.assign(process.env, saved);
+			}
+			const options = spawnStub.lastCall.args[2];
+			expect(options.cwd).to.be.a('string');
+			expect(options.cwd).to.not.equal(process.cwd());
+			expect(options.env).to.include({
+				BALENARC_BALENA_URL: 'balena-cloud.com',
+			});
+			expect(options.env.PATH).to.equal(process.env.PATH);
+			for (const key of [
+				'INPUT_BALENA_TOKEN',
+				'INPUT_GITHUB_TOKEN',
+				'BALENA_TOKEN',
+				'REGISTRY_SECRETS',
+				'ACTIONS_RUNTIME_TOKEN',
+			]) {
+				expect(options.env).to.not.have.property(key);
+			}
+		});
+
 		it('errors when no releaseId is found', async () => {
 			setTimeout(() => {
 				mockProcess.emit('exit', 0); // make process exit
@@ -230,6 +278,9 @@ describe('src/balena-utils', () => {
 			await balenaUtils.init(endpoint, token);
 			expect(sdkStub).to.have.been.calledWith({
 				apiUrl: `https://api.${endpoint}/`, // Check that the right apiUrl was set
+				// Token storage is set explicitly so no balenarc.yml can redirect it
+				dataDirectory:
+					process.env.BALENARC_DATA_DIRECTORY || join(homedir(), '.balena'),
 			});
 			expect(authStub).to.have.been.calledWith(token); // Check that the right token was used
 			expect(balenaUtils.__get__('sdk')).to.not.be.null; // Check that authenticate SDK was set to local instance
@@ -335,6 +386,14 @@ describe('src/balena-utils', () => {
 				'finalize',
 				'1200842',
 			]);
+		});
+
+		it('runs the CLI outside the workspace without secrets in its environment', async () => {
+			await balenaUtils.finalize('1200842');
+			const options = execStub.lastCall.args[2];
+			expect(options.cwd).to.be.a('string');
+			expect(options.cwd).to.not.equal(process.cwd());
+			expect(options.env).to.not.have.property('INPUT_BALENA_TOKEN');
 		});
 	});
 

@@ -2,6 +2,9 @@ import * as core from '@actions/core';
 import { exec } from '@actions/exec';
 import * as balena from 'balena-sdk';
 import { spawn } from 'child_process';
+import { mkdtempSync } from 'fs';
+import { homedir, tmpdir } from 'os';
+import { join } from 'path';
 
 import type { Release } from './types';
 
@@ -38,11 +41,65 @@ const DEFAULT_BUILD_OPTIONS: Partial<BuildOptions> = {
 
 let sdk: ReturnType<typeof balena.getSdk> | null = null;
 
+// Environment variables the balena CLI needs. Everything else, in particular
+// INPUT_* (action inputs such as the API and GitHub tokens), BALENA_TOKEN,
+// REGISTRY_SECRETS and the Actions runtime tokens, is withheld from it because
+// the CLI reads and uploads untrusted repository content.
+const CLI_ENV_ALLOWLIST = [
+	'PATH',
+	'HOME',
+	'USER',
+	'LANG',
+	'LC_ALL',
+	'TERM',
+	'TZ',
+	'TMPDIR',
+	'HTTP_PROXY',
+	'HTTPS_PROXY',
+	'NO_PROXY',
+	'http_proxy',
+	'https_proxy',
+	'no_proxy',
+	'NODE_EXTRA_CA_CERTS',
+	'SSL_CERT_FILE',
+	'SSL_CERT_DIR',
+];
+
+function getDataDirectory(): string {
+	return process.env.BALENARC_DATA_DIRECTORY || join(homedir(), '.balena');
+}
+
+let cliCwd: string | null = null;
+
+// Options for every balena CLI child process. It runs from an empty directory
+// so it never loads a balenarc.yml or resinrc.yml from the repository, and it
+// gets only the environment it needs.
+function getCliProcessOptions(): {
+	cwd: string;
+	env: { [key: string]: string };
+} {
+	if (!cliCwd) {
+		cliCwd = mkdtempSync(join(tmpdir(), 'balena-cli-'));
+	}
+	const env: { [key: string]: string } = {};
+	for (const [key, value] of Object.entries(process.env)) {
+		if (
+			value !== undefined &&
+			(CLI_ENV_ALLOWLIST.includes(key) || key.startsWith('BALENARC_'))
+		) {
+			env[key] = value;
+		}
+	}
+	return { cwd: cliCwd, env };
+}
+
 export async function init(endpoint: string, token: string) {
 	core.info(`Initializing SDK for https://api.${endpoint}`);
-	// Specify API endpoint
+	// Specify API endpoint and token storage explicitly so that no settings
+	// file can redirect where the token is sent or stored
 	sdk = balena.getSdk({
 		apiUrl: `https://api.${endpoint}/`,
+		dataDirectory: getDataDirectory(),
 	});
 	// Authenticate client with token
 	await sdk.auth.loginWithToken(token);
@@ -120,7 +177,7 @@ export async function push(
 
 		// sanitize note string to escape quotes
 		const note = buildOpt.note.trim().replace(/"/g, '\\"').replace(/'/g, "\\'");
-		pushOpt.push(`${note}`);
+		pushOpt.push(note);
 	}
 
 	if (buildOpt.dockerfile.trim()) {
@@ -135,6 +192,7 @@ export async function push(
 
 		const buildProcess = spawn('balena', pushOpt, {
 			stdio: 'pipe',
+			...getCliProcessOptions(),
 		});
 
 		buildProcess.stdout.setEncoding('utf8');
@@ -165,7 +223,8 @@ export async function push(
 
 		buildProcess.on('exit', (code: number) => {
 			if (code !== 0) {
-				return reject('Build process returned non-0 exit code');
+				reject('Build process returned non-0 exit code');
+				return;
 			}
 			core.info('Build process returned 0 exit code');
 			if (releaseId) {
@@ -216,7 +275,7 @@ export async function getReleaseByTags(
 								$expr: {
 									rt: {
 										tag_key: 'balena-ci-id',
-										value: tags.pullRequestId!.toString(),
+										value: tags.pullRequestId.toString(),
 									},
 								},
 							},
@@ -269,7 +328,11 @@ export async function getReleaseVersion(releaseId: number): Promise<string> {
 
 export async function finalize(releaseId: number): Promise<void> {
 	if (
-		(await exec('balena', ['release', 'finalize', releaseId.toString()])) !== 0
+		(await exec(
+			'balena',
+			['release', 'finalize', releaseId.toString()],
+			getCliProcessOptions(),
+		)) !== 0
 	) {
 		throw new Error(`Failed to finalize release ${releaseId}.`);
 	}

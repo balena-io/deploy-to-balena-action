@@ -6,7 +6,6 @@ export type Inputs = {
 	balenaToken: string;
 	githubToken: string;
 	cache: boolean;
-	versionbot: boolean;
 	createTag: boolean;
 	layerCache: boolean;
 	defaultBranch: string;
