@@ -3,7 +3,7 @@ FROM node:22.22.3-bookworm-slim@sha256:e21fc383b50d5347dc7a9f1cae45b8f4e2f0d39f7
 
 WORKDIR /app
 
-ENV DEBIAN_FRONTEND noninteractive
+ENV DEBIAN_FRONTEND=noninteractive
 
 # hadolint ignore=DL3008
 RUN apt-get update && apt-get install --no-install-recommends -y \
@@ -38,7 +38,7 @@ COPY --from=build /app/package*.json ./
 COPY --from=build /app/build /app/build
 
 # Add balena-cli to PATH
-ENV PATH /app/balena/bin:$PATH
+ENV PATH=/app/balena/bin:$PATH
 
 # Install production dependencies only
 RUN balena version && npm ci --production
