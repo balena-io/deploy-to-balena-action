@@ -1,5 +1,5 @@
 # https://hub.docker.com/_/node
-FROM node:22.22.3-bullseye-slim@sha256:1dbdd9c0e1ff0f575bf3729f8f971b8f3cd2025746812ba68479e21a07810cbd as base
+FROM node:22.22.3-bookworm-slim@sha256:e21fc383b50d5347dc7a9f1cae45b8f4e2f0d39f7ade28e4eef7d2934522b752 AS base
 
 WORKDIR /app
 
@@ -24,7 +24,7 @@ COPY *.json ./
 # Install all dependencies required for building
 RUN npm ci
 
-FROM dev as build
+FROM dev AS build
 
 COPY src/ src/
 
