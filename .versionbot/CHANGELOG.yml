@@ -1,4 +1,16 @@
 - commits:
+    - subject: Update Node.js to v26
+      hash: a78691a5caf70abac42abeaa0c064a382a94d80e
+      body: |
+        Update node from 22.24.0 to 26.15.1
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: balena-renovate[bot]
+  version: 2.3.5
+  title: ""
+  date: 2026-12-17T21:55:26.647Z
+- commits:
     - subject: Update Node.js to v22.24.0
       hash: 71ec32ca0b25799b8cd56e90eb8e5700fdd017f7
       body: |
