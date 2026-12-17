@@ -1,4 +1,19 @@
 - commits:
+    - subject: Move base image to Debian bookworm
+      hash: 42b241a791df1f57910e9f7687d92d42e41ec297
+      body: |
+        Bullseye packages no longer resolve from debian-security, so the
+        apt-get step fails with 404s. Also fix the FromAsCasing build warnings.
+      footer:
+        Change-type: patch
+        change-type: patch
+        Signed-off-by: Kyle Harding <kyle@balena.io>
+        signed-off-by: Kyle Harding <kyle@balena.io>
+      author: Kyle Harding
+  version: 2.3.2
+  title: ""
+  date: 2026-12-17T19:49:40.038Z
+- commits:
     - subject: Update dependency lint-staged to v17.0.7
       hash: 7def822b6cd77893fcf2f91c97781c870fc2d350
       body: |
