@@ -1,4 +1,16 @@
 - commits:
+    - subject: Update dependency flowzonify to v0.4.23
+      hash: c4c096fbd4f52c00920a79de400edbfd61f441a0
+      body: |
+        Update flowzonify from 0.0.0 to 0.4.23
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: balena-renovate[bot]
+  version: 2.3.3
+  title: ""
+  date: 2026-12-17T20:05:40.039Z
+- commits:
     - subject: Move base image to Debian bookworm
       hash: 42b241a791df1f57910e9f7687d92d42e41ec297
       body: |
