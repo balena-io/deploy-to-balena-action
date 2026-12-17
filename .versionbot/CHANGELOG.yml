@@ -1,4 +1,16 @@
 - commits:
+    - subject: Update Node.js to v22.24.0
+      hash: 71ec32ca0b25799b8cd56e90eb8e5700fdd017f7
+      body: |
+        Update node from 22.22.3 to 22.24.0
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: balena-renovate[bot]
+  version: 2.3.4
+  title: ""
+  date: 2026-12-17T20:31:41.897Z
+- commits:
     - subject: Update dependency flowzonify to v0.4.23
       hash: c4c096fbd4f52c00920a79de400edbfd61f441a0
       body: |
