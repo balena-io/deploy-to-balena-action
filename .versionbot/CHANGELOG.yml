@@ -1,4 +1,27 @@
 - commits:
+    - subject: Document that compose file variables are interpolated from balena CLI v26
+      hash: 2092a78c66d0a46a662a48e0f29f719e60929954
+      body: |
+        Runtime shell variables in docker-compose.yml need escaping as $$ now.
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Christina Ying Wang
+    - subject: Update balena-cli to v26.3.4
+      hash: 799d8a74fedbead57c745a66552d4d74ecfe7781
+      body: |
+        This is the latest version and should allow CI to take advantage of the
+        latest balena-compose improvements and of `/tmp` bind mounts.
+
+        This also unpins renovate
+      footer:
+        Change-type: patch
+        change-type: patch
+      author: Felipe Lalanne
+  version: 2.3.6
+  title: ""
+  date: 2026-12-22T13:53:03.483Z
+- commits:
     - subject: Update Node.js to v26
       hash: a78691a5caf70abac42abeaa0c064a382a94d80e
       body: |
