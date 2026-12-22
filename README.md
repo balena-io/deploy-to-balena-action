@@ -101,6 +101,18 @@ on:
 
 If you need to build a release for multiple fleets across several environments (balena-cloud.com, balena-staging.com, etc) you can create multiple workflow files for each environment and use a matrix to pass a list of fleet names into 1 job. See how Balena's Supervisor does this with the [staging deployment workflow](https://github.com/balena-os/balena-supervisor/blob/caf3c1fd5867c127346058742cfa4864e9072313/.github/workflows/staging-balena-ci.yml). 
 
+## Compose file variables
+
+The action uses balena CLI v26, which interpolates variables in your `docker-compose.yml` before uploading it. A `$VAR` or `${VAR}` is filled in from the action's environment, or becomes an empty string if it isn't set. Shell-only syntax such as `${VAR,,}` fails the push.
+
+If a `$` is meant for the container, for example in a shell `command` or `entrypoint`, escape it as `$$`:
+
+```yaml
+command: ["/bin/sh", "-c", "echo $$GREETING"]
+```
+
+Versions of the action that used balena CLI v24 passed the compose file through as written, so a `$$` there reaches the container unchanged. See the balena CLI docs on [compose file variable interpolation](https://github.com/balena-io/balena-cli/blob/master/docs/balena-cli.md#compose-file-variable-interpolation).
+
 ## Development
 
 See the [development](DEVELOPMENT.md) docs.
